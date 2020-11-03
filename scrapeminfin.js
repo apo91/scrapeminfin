@@ -74,25 +74,27 @@ const getTomorrowDate = () => {
             sessionResults[dateToScrape][currency] = {};
         }
     }
-    await Promise.all(datesToScrape.map(date =>
-        Promise.all(currencyNames.map(async currency => {
-            console.log(`Scraping ${date}/${currency}...`);
-            const page = await browser.newPage();
-            await page.setUserAgent("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/78.0.3904.108 Safari/537.36");
-            await page.goto(`https://minfin.com.ua/ua/currency/banks/${currency.toLowerCase()}/${date}/`);
-            const rows = await page.$$("#smTable tbody > tr");
-            for (const row of rows) {
-                const bankName = await row.$eval("td.mfcur-table-bankname", el => el.textContent.trim().toUpperCase());
-                if (bankNames.includes(bankName)) {
-                    const buyPrice = await row.$eval("td:nth-child(2)", el => el.textContent.trim());
-                    const sellPrice = await row.$eval("td:nth-child(4)", el => el.textContent.trim());
-                    sessionResults[date][currency][bankName] = [buyPrice, sellPrice];
+    for (let i = 0; i < datesToScrape.length; i += 3) {
+        await Promise.all(datesToScrape.slice(i, i + 3).map(date =>
+            Promise.all(currencyNames.map(async currency => {
+                console.log(`Scraping ${date}/${currency}...`);
+                const page = await browser.newPage();
+                await page.setUserAgent("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/78.0.3904.108 Safari/537.36");
+                await page.goto(`https://minfin.com.ua/ua/currency/banks/${currency.toLowerCase()}/${date}/`);
+                const rows = await page.$$("#smTable tbody > tr");
+                for (const row of rows) {
+                    const bankName = await row.$eval("td.mfcur-table-bankname", el => el.textContent.trim().toUpperCase());
+                    if (bankNames.includes(bankName)) {
+                        const buyPrice = await row.$eval("td:nth-child(2)", el => el.textContent.trim());
+                        const sellPrice = await row.$eval("td:nth-child(4)", el => el.textContent.trim());
+                        sessionResults[date][currency][bankName] = [buyPrice, sellPrice];
+                    }
                 }
-            }
-            console.log(`Done scraping ${date}/${currency}`);
-            await page.close();
-        }))
-    ));
+                console.log(`Done scraping ${date}/${currency}`);
+                await page.close();
+            }))
+        ));
+    }
     console.log(JSON.stringify(results));
     await fs.writeFile(outputFile, JSON.stringify(results), {
         encoding: "utf16le"
